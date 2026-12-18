@@ -19,7 +19,7 @@ WEIGHT_DECAY = 0.1
 GRAD_CLIP = 1.0
 LOG_INTERVAL = 50
 EVAL_INTERVAL = 250
-EVAL_BATCHES = 100     # validation batches per periodic check (None = all)
+EVAL_BATCHES = 100     
 PATIENCE = 5           # stop after this many evals without improvement
 CHECKPOINT_PATH = "best_model.pt"
 SEED = 1337
