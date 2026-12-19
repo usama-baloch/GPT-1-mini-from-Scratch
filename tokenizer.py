@@ -4,6 +4,7 @@ from tokenizers.pre_tokenizers import ByteLevel
 from tokenizers.decoders import ByteLevel as ByteLevelDecoder
 from tokenizers.trainers import BpeTrainer
 
+import config
 
 def bpe_tokenizer(data):
 
@@ -18,7 +19,7 @@ def bpe_tokenizer(data):
 
     # Define BPE Trainer
     trainer = BpeTrainer(
-        vocab_size=4000,
+        vocab_size=config.VOCAB_SIZE,
         min_frequency=2,
         special_tokens = ["[UNK]", "[PAD]", "[EOS]", "[BOS]"]
     )
@@ -30,7 +31,7 @@ def bpe_tokenizer(data):
     )
 
     # saving the trained tokenizer
-    tokenizer.save("shakespeare_bpe_tokenizer.json")
+    tokenizer.save(config.TOKENIZER_PATH)
 
     # test encoding
     text = "ROMEO: But, soft! what light through yonder window breaks?"
