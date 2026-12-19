@@ -52,14 +52,13 @@ class LayerNormalization(nn.Module):
 
 class MultiHeadAttention(nn.Module):
 
-    def __init__(self, d_model, h, context_length, dropout, resi_dropout):
+    def __init__(self, d_model, h, context_length, dropout):
         super().__init__()
 
 
         self.d_model = d_model
         self.heads = h 
         self.dropout = nn.Dropout(dropout)
-        self.resi_dropout = nn.Dropout(resi_dropout)
         assert d_model % h == 0
 
         self.head_dim = d_model // h # 256 // 8 => 32 (8 heads)
@@ -114,7 +113,7 @@ class MultiHeadAttention(nn.Module):
 
         self.out = self.w_0(x)
 
-        return self.resi_dropout(self.out)
+        return self.out
 
 
 class ResidualConnection(nn.Module):
@@ -131,11 +130,10 @@ class ResidualConnection(nn.Module):
 
 class FeedForwardLayer(nn.Module):
     
-    def __init__(self, d_model, dropout):
+    def __init__(self, d_model):
         super().__init__()
 
         self.d_model = d_model
-        self.dropout = nn.Dropout(dropout)
 
         self.linear_1 = nn.Linear(self.d_model, 4 * self.d_model)
         self.gelu = nn.GELU()
@@ -145,37 +143,38 @@ class FeedForwardLayer(nn.Module):
     def forward(self, x):
         x = self.gelu(self.linear_1(x))
         x = self.linear_2(x)
-        return self.dropout(x)
+        return x
         
 
 class TransformerBlock(nn.Module):
-    def __init__(self, context_length, d_model, heads, dropout, resi_dropout):
+    def __init__(self, context_length, d_model, heads, dropout):
         super().__init__()
 
         self.dropout = nn.Dropout(dropout)
-        self.attention = MultiHeadAttention(d_model, heads, context_length, dropout, resi_dropout)
-        self.residual_block = ResidualConnection(d_model, dropout)
-        self.ffn = FeedForwardLayer(d_model, dropout)
+        self.attention = MultiHeadAttention(d_model, heads, context_length, dropout)
+        self.residual_block_attention = ResidualConnection(d_model, dropout)
+        self.residual_block_ffn = ResidualConnection(d_model, dropout)
+        self.ffn = FeedForwardLayer(d_model)
 
 
     def forward(self, x):
         # (B, T, d_model) ==> (16, 256, 256)
-        out = self.residual_block(x, lambda t: self.attention(t, t, t))
-        out = self.residual_block(out, self.ffn)
+        out = self.residual_block_attention(x, lambda t: self.attention(t, t, t))
+        out = self.residual_block_ffn(out, self.ffn)
 
         return out
 
 
 class GPT(nn.Module):
 
-    def __init__(self, context_length, vocab_size, d_model, h, n_layers, dropout, resi_dropout):
+    def __init__(self, context_length, vocab_size, d_model, h, n_layers, dropout):
         super().__init__()
 
         # ids -> vectors (token embedding + position embedding + dropout)
         self.embedding_layer = InputEmbeddingLayer(d_model, context_length, vocab_size, dropout)
 
         # the stack of transformer blocks 
-        self.transformer_blocks = nn.ModuleList([TransformerBlock(context_length, d_model, h, dropout, resi_dropout) for _ in range(n_layers)])
+        self.transformer_blocks = nn.ModuleList([TransformerBlock(context_length, d_model, h, dropout) for _ in range(n_layers)])
 
         # one score per vocabulary token. probabilities of every token in vocab.
         self.lm_head = nn.Linear(d_model, vocab_size, bias=False)
@@ -219,6 +218,5 @@ def build_model():
         config.N_EMB,
         config.N_HEAD,
         config.N_LAYER,
-        config.DROPOUT,
-        config.RESI_DROPOUT
+        config.DROPOUT
     )
