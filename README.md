@@ -2,7 +2,6 @@
 
 A small GPT-1 style decoder-only transformer written from scratch in PyTorch and trained on the Tiny Shakespeare dataset (~1.1 MB of text). Every part of the model is implemented by hand: token and position embeddings, masked multi-head self-attention, LayerNorm, the feed-forward block and the training loop. It uses a byte-level BPE tokenizer trained on the same text.
 
-This README also covers a hyperparameter study: 11 training runs that brought validation loss from **1.535 to 1.483 nats per character**.
 
 ---
 
