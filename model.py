@@ -18,10 +18,7 @@ class InputEmbeddingLayer(nn.Module):
 
         self.pos_embedding = nn.Embedding(context_length, d_model)
 
-        # GPT-1 initialises weights from N(0, 0.02)
-        nn.init.normal_(self.embedding.weight, mean=0.0, std=0.02)
-        nn.init.normal_(self.pos_embedding.weight, mean=0.0, std=0.02)
-
+        
     def forward(self, x):
 
         _, tokens = x.shape
@@ -45,9 +42,9 @@ class LayerNormalization(nn.Module):
 
     def forward(self, x):
         mean = x.mean(dim = -1 , keepdim=True)  # take the mean of every token's so B, T, d_model size of mean. 
-        std = x.std(dim = -1, keepdim = True)
+        var = x.var(dim = -1, keepdim = True, unbiased=False)
 
-        return (self.alpha * ( x - mean )) / (std + self.epsilon) + self.bias
+        return self.alpha * (x - mean) / torch.sqrt(var + self.epsilon) + self.bias
         
 
 class MultiHeadAttention(nn.Module):
@@ -78,12 +75,12 @@ class MultiHeadAttention(nn.Module):
     def attention(query, key, value, mask, dropout):
 
         head_dim = query.shape[-1]
-        d_model = query.shape[-2]
+        seq_len = query.shape[-2]
 
         attention_scores = query @ key.transpose(-2, -1) / math.sqrt(head_dim) # (B, H, T, T) ==> (16, 8, 256, 256)
 
         # every token only attend to previous token, not future tokens so we will hide them.
-        attention_scores = attention_scores.masked_fill(mask[:, :, :d_model, :d_model] == 0, float("-inf"))
+        attention_scores = attention_scores.masked_fill(mask[:, :, :seq_len, :seq_len] == 0, float("-inf"))
         attention_scores = attention_scores.softmax(dim = -1) # (B, H, T, T)
 
         if dropout is not None:
@@ -111,9 +108,9 @@ class MultiHeadAttention(nn.Module):
         # (B, H, T, hd) ==> (B, T, H, hd) ==> (B, T, d_model) (16, 256, 256) back to original.
         x = x.transpose(1, 2).contiguous().view(x.shape[0], -1, self.heads * self.head_dim)
 
-        self.out = self.w_0(x)
+        out = self.w_0(x)
 
-        return self.out
+        return out
 
 
 class ResidualConnection(nn.Module):
@@ -150,7 +147,6 @@ class TransformerBlock(nn.Module):
     def __init__(self, context_length, d_model, heads, dropout):
         super().__init__()
 
-        self.dropout = nn.Dropout(dropout)
         self.attention = MultiHeadAttention(d_model, heads, context_length, dropout)
         self.residual_block_attention = ResidualConnection(d_model, dropout)
         self.residual_block_ffn = ResidualConnection(d_model, dropout)
@@ -182,6 +178,13 @@ class GPT(nn.Module):
         self.lm_head.weight = self.embedding_layer.embedding.weight
 
         self.apply(self._init_weights)
+
+        # scale down the layers that write into the residual stream,
+        # so the residual stream doesn't grow with depth
+        for name, p in self.named_parameters():
+            if name.endswith("w_0.weight") or name.endswith("linear_2.weight"):
+                nn.init.normal_(p, mean=0.0, std=0.02 / math.sqrt(2 * n_layers))
+
 
     def _init_weights(self, module):
         if isinstance(module, nn.Linear):
