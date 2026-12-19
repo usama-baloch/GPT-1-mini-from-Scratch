@@ -36,12 +36,12 @@ class InputEmbeddingLayer(nn.Module):
 
 class LayerNormalization(nn.Module):
 
-    def __init__(self, ep = 10**-6):
+    def __init__(self, d_model, ep = 10**-6):
         super().__init__()
 
         self.epsilon = ep
-        self.alpha = nn.Parameter(torch.ones(1)) # Multiplied
-        self.bias = nn.Parameter(torch.zeros(1)) # Added 
+        self.alpha = nn.Parameter(torch.ones(d_model)) # Multiplied
+        self.bias = nn.Parameter(torch.zeros(d_model)) # Added 
 
     def forward(self, x):
         mean = x.mean(dim = -1 , keepdim=True)  # take the mean of every token's so B, T, d_model size of mean. 
@@ -119,14 +119,14 @@ class MultiHeadAttention(nn.Module):
 
 class ResidualConnection(nn.Module):
 
-    def __init__(self, dropout):
+    def __init__(self, d_model, dropout):
         super().__init__()
 
         self.dropout = nn.Dropout(dropout)
-        self.norm = LayerNormalization()
+        self.norm = LayerNormalization(d_model)
 
     def forward(self, x, previous_layer):
-        return self.dropout(self.norm(x + previous_layer(x)))
+        return self.norm(x + self.dropout(previous_layer(x)))
 
 
 class FeedForwardLayer(nn.Module):
@@ -154,7 +154,7 @@ class TransformerBlock(nn.Module):
 
         self.dropout = nn.Dropout(dropout)
         self.attention = MultiHeadAttention(d_model, heads, context_length, dropout, resi_dropout)
-        self.residual_block = ResidualConnection(dropout)
+        self.residual_block = ResidualConnection(d_model, dropout)
         self.ffn = FeedForwardLayer(d_model, dropout)
 
 
