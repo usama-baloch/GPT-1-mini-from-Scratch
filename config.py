@@ -4,7 +4,6 @@ TRAIN_SPLIT = 0.90
 
 VOCAB_SIZE = 4000
 DROPOUT = 0.1
-RESI_DROPOUT=0.2
 N_EMB = 256
 N_HEAD = 8
 N_LAYER = 5
@@ -19,7 +18,10 @@ WEIGHT_DECAY = 0.1
 GRAD_CLIP = 1.0
 LOG_INTERVAL = 50
 EVAL_INTERVAL = 250
-EVAL_BATCHES = 100     
-PATIENCE = 5           # stop after this many evals without improvement
-CHECKPOINT_PATH = "best_model.pt"
+EVAL_BATCHES = None     
+PATIENCE = 4           # stop after this many evals without improvement
 SEED = 1337
+
+RUN_NAME = f"v{VOCAB_SIZE}_e{N_EMB}_l{N_LAYER}_h{N_HEAD}_d{DROPOUT}_lr{LEARNING_RATE}_bs{BATCH_SIZE}_ctx{CONTEXT_LENGTH}_wd{WEIGHT_DECAY}"
+TOKENIZER_PATH = f"tokenizer_{RUN_NAME}.json"
+CHECKPOINT_PATH = f"ckpt_{RUN_NAME}.pt"
