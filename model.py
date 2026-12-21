@@ -14,7 +14,7 @@ class InputEmbeddingLayer(nn.Module):
         self.vocab_size = vocab_size
         self.drop_out = nn.Dropout(dropout)
 
-        self.embedding = nn.Embedding(vocab_size, d_model) # 4000, 256
+        self.embedding = nn.Embedding(vocab_size, d_model) 
 
         self.pos_embedding = nn.Embedding(context_length, d_model)
 
@@ -23,12 +23,12 @@ class InputEmbeddingLayer(nn.Module):
 
         _, tokens = x.shape
 
-        positions = torch.arange(tokens, device=x.device) # (Tokens, ) (256, )
+        positions = torch.arange(tokens, device=x.device) # (Tokens, ) 
 
-        x = self.embedding(x) # convert (16, 256) -> (16, 256, 256)
-        x_pos = self.pos_embedding(positions) # (256, 256)
+        x = self.embedding(x) # convert (B, T) -> (B, T, d_model / dimension)
+        x_pos = self.pos_embedding(positions) # (T, d_model / dimension)
 
-        return self.drop_out(x + x_pos) # (16, 256, 256) + (256, 256) => (16, 256, 256)
+        return self.drop_out(x + x_pos) # (B, T, d_model / dimension) + (T, d_model / dimension) => (B, T, d_model / dimension)
 
 
 class LayerNormalization(nn.Module):
@@ -60,7 +60,7 @@ class MultiHeadAttention(nn.Module):
 
         self.head_dim = d_model // h # 256 // 8 => 32 (8 heads)
 
-        self.w_q = nn.Linear(d_model, d_model) # size of (256, 256) for Q
+        self.w_q = nn.Linear(d_model, d_model) # size of (d_model , d_model) for Q
         self.w_k = nn.Linear(d_model, d_model) # for k
         self.w_v = nn.Linear(d_model, d_model) # for v
 
@@ -77,7 +77,7 @@ class MultiHeadAttention(nn.Module):
         head_dim = query.shape[-1]
         seq_len = query.shape[-2]
 
-        attention_scores = query @ key.transpose(-2, -1) / math.sqrt(head_dim) # (B, H, T, T) ==> (16, 8, 256, 256)
+        attention_scores = query @ key.transpose(-2, -1) / math.sqrt(head_dim) # (B, H, T, T)
 
         # every token only attend to previous token, not future tokens so we will hide them.
         attention_scores = attention_scores.masked_fill(mask[:, :, :seq_len, :seq_len] == 0, float("-inf"))
@@ -92,20 +92,20 @@ class MultiHeadAttention(nn.Module):
     def forward(self, q, k, v):
 
         # calculating masked multi head attention
-        query = self.w_q(q) # (16, 256, 256) x (256, 256) => (16, 256, 256)
-        key = self.w_k(k) # same
-        value = self.w_v(v) # same
+        query = self.w_q(q) # (B, T, d_model / dimension)
+        key = self.w_k(k) 
+        value = self.w_v(v) 
 
         # we want to divide the query, key and value into small heads so every head can see the whole sentences for every batch. 
         # we gonna divide the dimension of every token so we keep the batch and sequence (context_length)
 
-        query = query.view(query.shape[0], query.shape[1], self.heads, self.head_dim).transpose(1, 2) # (16, 8, 256, 128) (B, H, T, hd)
+        query = query.view(query.shape[0], query.shape[1], self.heads, self.head_dim).transpose(1, 2) # (B, H, T, hd)
         key = key.view(key.shape[0], key.shape[1], self.heads, self.head_dim).transpose(1, 2) # (B, H, T, hd)
         value = value.view(value.shape[0], value.shape[1], self.heads, self.head_dim).transpose(1, 2) # (B, H, T, hd)
 
         x, self.attention_scores = MultiHeadAttention.attention(query, key, value, self.mask, self.dropout) # (B, H, T, hd)
 
-        # (B, H, T, hd) ==> (B, T, H, hd) ==> (B, T, d_model) (16, 256, 256) back to original.
+        # (B, H, T, hd) ==> (B, T, H, hd) ==> (B, T, d_model / dimension) back to original.
         x = x.transpose(1, 2).contiguous().view(x.shape[0], -1, self.heads * self.head_dim)
 
         out = self.w_0(x)
@@ -197,12 +197,12 @@ class GPT(nn.Module):
 
     def forward(self, x, ground_truth = None):
 
-        x = self.embedding_layer(x) # x = (16, 256) => (16, 256, 256)
+        x = self.embedding_layer(x) # x = (B, T) => (B, T, d_model)
 
         for blocks in self.transformer_blocks:
-            x = blocks(x) # (B, T, d_model) ==> (16, 256, 256)
+            x = blocks(x) # (B, T, d_model) ==> (16, 256, 256) as an example
 
-        logits = self.lm_head(x) # (B, T, vocab_size) ==> (16, 256, 4000)
+        logits = self.lm_head(x) # (B, T, vocab_size) ==> (16, 256, 4000) as an example
 
         loss = None
         if ground_truth is not None:
